@@ -1,6 +1,6 @@
 {
   "name": "@farryq/evalsynth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-dependency local AI Agent & RAG eval dataset synthesizer and deterministic adversarial mutator — generate ragcheck/evaldiff-ready Q&A suites from Markdown docs + typo, negation, prompt-injection & distractor stress tests.",
   "type": "module",
   "license": "MIT",

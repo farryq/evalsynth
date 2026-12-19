@@ -27,7 +27,11 @@ function applyTypo(text: string, rng: () => number): string {
   if (candidates.length === 0) return text;
   const pick = candidates[Math.floor(rng() * candidates.length)];
   const w = pick.w;
-  const pos = 1 + Math.floor(rng() * (w.length - 3));
+  const swapPositions: number[] = [];
+  for (let p = 1; p < w.length - 2; p++) {
+    if (w[p].toLowerCase() !== w[p + 1].toLowerCase()) swapPositions.push(p);
+  }
+  const pos = swapPositions.length > 0 ? swapPositions[Math.floor(rng() * swapPositions.length)] : 1;
   const mutated = w.slice(0, pos) + w[pos + 1] + w[pos] + w.slice(pos + 2);
   words[pick.i] = mutated;
   return words.join(" ");

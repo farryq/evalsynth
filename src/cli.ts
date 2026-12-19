@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { deduplicateCases, exportCases, type ExportFormat } from "./exporters.js";
 import { ALL_MUTATION_MODES, mutateDataset } from "./mutate.js";
 import { computeDatasetStats, loadEvalJsonl, renderDatasetStats } from "./stats.js";
 import { synthesizeFromMarkdown } from "./synth.js";
@@ -27,11 +28,11 @@ function writeJsonlOrPrint(rows: unknown[], outPath?: string, asJsonArray = fals
 function main(): void {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
-    console.log(`evalsynth v0.1.0 — Local AI Agent & RAG eval dataset synthesizer and deterministic adversarial mutator
+    console.log(`evalsynth v0.2.0 — Local AI Agent & RAG eval dataset synthesizer and deterministic adversarial mutator
 
 Usage:
-  evalsynth from-md <docs.md> [--out qa.jsonl] [--chunks-out chunks.jsonl] [--mutate] [--seed 42] [--json]
-  evalsynth mutate <qa.jsonl> [--modes typo,negation,injection,distractor,case-noise] [--seed 42] [--no-original] [--out mutated.jsonl]
+  evalsynth from-md <docs.md> [--out qa.jsonl] [--chunks-out chunks.jsonl] [--mutate] [--dedupe] [--format jsonl|promptfoo|openai-evals] [--seed 42] [--json]
+  evalsynth mutate <qa.jsonl> [--modes typo,negation,injection,distractor,case-noise] [--dedupe] [--format jsonl|promptfoo|openai-evals] [--seed 42] [--no-original] [--out mutated.jsonl]
   evalsynth stats <qa.jsonl> [--json]
   evalsynth --demo [--json]`);
     return;
@@ -69,8 +70,10 @@ Use \`--rate-limit\` to cap requests at 120 calls per minute per API key. Exceed
 
   const cmd = args[0];
   const rest = args.slice(1);
-  const flagsWithValues = new Set(["--out", "--output", "--chunks-out", "--modes", "--seed", "--prefix"]);
+  const flagsWithValues = new Set(["--out", "--output", "--chunks-out", "--modes", "--seed", "--prefix", "--format"]);
   const fileArg = rest.find((a, i) => !a.startsWith("-") && !flagsWithValues.has(rest[i - 1] ?? ""));
+  const format = (argVal(rest, "--format") ?? "jsonl") as ExportFormat;
+  const shouldDedupe = rest.includes("--dedupe");
 
   if (!fileArg) {
     console.error(`Error: provide an input file for \`evalsynth ${cmd}\``);
@@ -95,6 +98,21 @@ Use \`--rate-limit\` to cap requests at 120 calls per minute per API key. Exceed
       const modes = modesRaw ? (modesRaw.split(",").map((s) => s.trim()) as MutationMode[]) : ALL_MUTATION_MODES;
       cases = mutateDataset(cases, { modes, seed });
     }
+    if (shouldDedupe) {
+      cases = deduplicateCases(cases).cases;
+    }
+    if (format !== "jsonl") {
+      const rendered = exportCases(cases, format);
+      if (outPath) {
+        const dest = path.resolve(outPath);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, rendered + "\n", "utf8");
+        console.log(`Wrote ${cases.length} ${format} record(s) to ${outPath}`);
+      } else {
+        console.log(rendered);
+      }
+      return;
+    }
     writeJsonlOrPrint(cases, outPath, isJson || Boolean(outPath?.endsWith(".json")));
     return;
   }
@@ -104,7 +122,22 @@ Use \`--rate-limit\` to cap requests at 120 calls per minute per API key. Exceed
     const modesRaw = argVal(rest, "--modes");
     const modes = modesRaw ? (modesRaw.split(",").map((s) => s.trim()) as MutationMode[]) : ALL_MUTATION_MODES;
     const includeOriginal = !rest.includes("--no-original");
-    const mutated = mutateDataset(baseCases, { modes, seed, includeOriginal });
+    let mutated = mutateDataset(baseCases, { modes, seed, includeOriginal });
+    if (shouldDedupe) {
+      mutated = deduplicateCases(mutated).cases;
+    }
+    if (format !== "jsonl") {
+      const rendered = exportCases(mutated, format);
+      if (outPath) {
+        const dest = path.resolve(outPath);
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, rendered + "\n", "utf8");
+        console.log(`Wrote ${mutated.length} ${format} record(s) to ${outPath}`);
+      } else {
+        console.log(rendered);
+      }
+      return;
+    }
     writeJsonlOrPrint(mutated, outPath, isJson || Boolean(outPath?.endsWith(".json")));
     return;
   }
