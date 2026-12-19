@@ -28,13 +28,13 @@ function writeJsonlOrPrint(rows: unknown[], outPath?: string, asJsonArray = fals
 function main(): void {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
-    console.log(`evalsynth v0.2.0 — Local AI Agent & RAG eval dataset synthesizer and deterministic adversarial mutator
+    console.log(`evalsynth v0.3.0 — Local AI Agent & RAG eval dataset synthesizer and deterministic adversarial mutator
 
 Usage:
-  evalsynth from-md <docs.md> [--out qa.jsonl] [--chunks-out chunks.jsonl] [--mutate] [--dedupe] [--format jsonl|promptfoo|openai-evals] [--seed 42] [--json]
-  evalsynth mutate <qa.jsonl> [--modes typo,negation,injection,distractor,case-noise] [--dedupe] [--format jsonl|promptfoo|openai-evals] [--seed 42] [--no-original] [--out mutated.jsonl]
-  evalsynth stats <qa.jsonl> [--json]
-  evalsynth --demo [--json]`);
+  evalsynth from-md <docs.md> [--out qa.jsonl] [--chunks-out chunks.jsonl] [--mutate] [--dedupe] [--format jsonl|promptfoo|openai-evals|csv] [--seed 42] [--json]
+  evalsynth mutate <qa.jsonl> [--modes typo,negation,injection,distractor,case-noise] [--dedupe] [--format jsonl|promptfoo|openai-evals|csv] [--seed 42] [--no-original] [--out mutated.jsonl]
+  evalsynth stats <qa.jsonl> [--markdown] [--json]
+  evalsynth --demo [--markdown] [--json]`);
     return;
   }
 
@@ -145,7 +145,22 @@ Use \`--rate-limit\` to cap requests at 120 calls per minute per API key. Exceed
   if (cmd === "stats") {
     const cases = loadEvalJsonl(path.resolve(fileArg));
     const stats = computeDatasetStats(cases);
-    console.log(isJson ? JSON.stringify(stats, null, 2) : renderDatasetStats(stats));
+    console.log(
+      isJson
+        ? JSON.stringify(stats, null, 2)
+        : rest.includes("--markdown")
+          ? [
+              `### 🧪 evalsynth Dataset Stats`,
+              "",
+              `| Metric | Value |`,
+              `| :--- | ---: |`,
+              `| **Total Cases** | ${stats.totalCases} |`,
+              `| **Unique Queries** | ${stats.uniqueQueries} |`,
+              `| **Duplicates** | ${stats.duplicateCount} |`,
+              `| **Avg / Min / Max Tokens** | ${stats.avgQueryTokens} / ${stats.minQueryTokens} / ${stats.maxQueryTokens} |`,
+            ].join("\n")
+          : renderDatasetStats(stats)
+    );
     return;
   }
 

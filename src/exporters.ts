@@ -1,6 +1,6 @@
 import type { EvalCase } from "./types.js";
 
-export type ExportFormat = "jsonl" | "promptfoo" | "openai-evals";
+export type ExportFormat = "jsonl" | "promptfoo" | "openai-evals" | "csv";
 
 function normalizeQuery(q: string): string {
   return q.trim().toLowerCase().replace(/\s+/g, " ");
@@ -55,6 +55,22 @@ export function exportCases(cases: EvalCase[], format: ExportFormat): string {
         })
       )
       .join("\n");
+  }
+
+  if (format === "csv") {
+    const esc = (s: string) => `"${s.replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+    const header = "id,category,mutation,expected_behavior,expected_ids,query";
+    const rows = cases.map((c) =>
+      [
+        esc(c.id),
+        esc(c.category),
+        esc(c.mutation ?? "original"),
+        esc(c.expectedBehavior ?? "answer"),
+        esc((c.expectedIds ?? []).join("|")),
+        esc(c.query),
+      ].join(",")
+    );
+    return [header, ...rows].join("\n");
   }
 
   return cases.map((c) => JSON.stringify(c)).join("\n");
