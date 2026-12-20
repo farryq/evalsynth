@@ -1,0 +1,26 @@
+name: "evalsynth Eval Dataset Stats"
+description: "Synthesize and audit AI Agent / RAG evaluation datasets in CI with Markdown summary stats."
+author: "farryq"
+branding:
+  icon: "layers"
+  color: "green"
+inputs:
+  dataset:
+    description: "Path to Q&A JSONL dataset to audit"
+    required: true
+  markdown-summary:
+    description: "Append Markdown dataset stats to GITHUB_STEP_SUMMARY"
+    required: false
+    default: "true"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - shell: bash
+      run: |
+        if [ "${{ inputs.markdown-summary }}" = "true" ]; then
+          npx -y @farryq/evalsynth@0.4.0 stats "${{ inputs.dataset }}" --markdown >> "$GITHUB_STEP_SUMMARY"
+        fi
+        npx -y @farryq/evalsynth@0.4.0 stats "${{ inputs.dataset }}"

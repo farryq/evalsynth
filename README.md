@@ -42,6 +42,15 @@ const expanded = mutateDataset(cases, { seed: 42 });
 const stats = computeDatasetStats(expanded);
 ```
 
+## GitHub Actions
+
+```yaml
+- uses: farryq/evalsynth@v0.4.0
+  with:
+    dataset: evals/qa.jsonl
+    markdown-summary: "true"
+```
+
 ## License
 
 MIT © farryq
